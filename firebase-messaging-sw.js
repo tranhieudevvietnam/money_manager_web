@@ -30,6 +30,8 @@ messaging.onBackgroundMessage((message) => {
   const notification = message.notification || {};
   self.registration.showNotification(notification.title || 'spendPals', {
     body: notification.body || '',
-    icon: '/icons/Icon-192.png',
+    // Đường dẫn tương đối tính theo vị trí file SW, nên đúng cả khi app chạy
+    // dưới base-href (/money_manager_web/). Tên file viết thường như thật.
+    icon: 'icons/icon-192.png',
   });
 });
