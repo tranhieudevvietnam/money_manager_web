@@ -23,7 +23,7 @@
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="spendPals">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
 
@@ -73,14 +73,36 @@
     #app-loading.done{opacity:0;pointer-events:none}
     #app-loading img{width:88px;height:88px;border-radius:22px}
     #app-loading .spin{width:28px;height:28px;border-radius:50%;
-      border:3px solid rgba(0,0,0,.1);border-top-color:#F7D1DA;
+      border:3px solid rgba(0,0,0,.1);border-top-color:var(--seed,#F7D1DA);
       animation:app-spin .8s linear infinite}
     @keyframes app-spin{to{transform:rotate(360deg)}}
-    @media (prefers-color-scheme:dark){
-      html,body,#app-loading{background:#000}
-      #app-loading .spin{border-color:rgba(255,255,255,.15);border-top-color:#F7D1DA}
-    }
+    html.dark,html.dark body,html.dark #app-loading{background:#000}
+    html.dark #app-loading .spin{border-color:rgba(255,255,255,.15);
+      border-top-color:var(--seed,#F7D1DA)}
   </style>
+  <script>
+    // Màn chờ theo ĐÚNG giao diện đã chọn trong Cài đặt của app (mặc định
+    // sáng), không theo chế độ tối của máy — nếu không, máy để dark mode sẽ
+    // thấy nháy đen rồi trắng. shared_preferences trên web lưu ở localStorage:
+    // khoá có tiền tố "flutter.", giá trị mã hoá JSON (xem SettingsProvider).
+    (function () {
+      try {
+        var root = document.documentElement;
+        var mode = JSON.parse(
+          localStorage.getItem('flutter.settings_theme_mode') || '"light"');
+        var dark = mode === 'dark' || (mode === 'system'
+          && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) root.classList.add('dark');
+        // Màu chủ đạo (ARGB) cho vòng xoay.
+        var seed = JSON.parse(
+          localStorage.getItem('flutter.settings_seed_color') || 'null');
+        if (typeof seed === 'number') {
+          root.style.setProperty('--seed',
+            '#' + ('00000' + (seed & 0xFFFFFF).toString(16)).slice(-6));
+        }
+      } catch (e) { /* localStorage bị chặn -> giữ mặc định sáng */ }
+    })();
+  </script>
 
   <!-- Add-to-Home-Screen banner styles -->
   <style>
