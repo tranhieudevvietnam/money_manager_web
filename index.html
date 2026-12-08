@@ -40,15 +40,46 @@
       fonts.gstatic.com, dữ liệu ở firestore.googleapis.com). Không có dòng
       này, mỗi host tốn thêm 1-3 lượt round-trip, chỉ bắt đầu SAU khi
       main.dart.js tải và chạy xong.
-    - preload main.dart.js: flutter_bootstrap.js chỉ chèn thẻ <script> tải
-      main.dart.js sau khi chính nó tải xong; preload cho trình duyệt tải song
-      song ngay từ đầu. (Nếu chuyển sang `flutter build web --wasm` thì bỏ dòng
-      preload này — bản wasm tải main.dart.wasm thay vì main.dart.js.)
+    - preload mã Dart: flutter_bootstrap.js chỉ bắt đầu tải mã app sau khi
+      chính nó tải xong; preload cho trình duyệt tải song song ngay từ đầu.
+      Bản deploy build kèm `--wasm` nên có hai bản mã — xem đoạn script ngay
+      dưới: chỉ preload đúng bản trình duyệt này sẽ chạy.
   -->
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-  <link rel="preload" href="main.dart.js" as="script">
+  <script>
+    // Preload đúng bản mã mà flutter.js sẽ chọn (cùng điều kiện với bộ nạp:
+    // Chrome/Edge có WasmGC -> main.dart.wasm + main.dart.mjs; Safari,
+    // Firefox, trình duyệt cũ -> main.dart.js). Preload cả hai là tải thừa
+    // ~1 MB. Bản build không có --wasm (vd chạy thử) thì flutter.js luôn
+    // dùng main.dart.js và preload wasm chỉ báo 404, không ảnh hưởng gì.
+    (function () {
+      var blink = navigator.vendor === 'Google Inc.' ||
+          navigator.userAgent.indexOf('Edg/') >= 0;
+      var wasmGC = false;
+      try {
+        wasmGC = WebAssembly.validate(new Uint8Array(
+            [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 95, 1, 120, 0]));
+      } catch (e) {}
+      function preload(href, rel, as) {
+        var link = document.createElement('link');
+        link.rel = rel;
+        link.href = href;
+        if (as) link.as = as;
+        // flutter.js tải .wasm bằng fetch() (chế độ CORS): preload phải cùng
+        // chế độ thì trình duyệt mới dùng lại được.
+        if (as === 'fetch') link.crossOrigin = 'anonymous';
+        document.head.appendChild(link);
+      }
+      if (blink && wasmGC) {
+        preload('main.dart.wasm', 'preload', 'fetch');
+        preload('main.dart.mjs', 'modulepreload');
+      } else {
+        preload('main.dart.js', 'preload', 'script');
+      }
+    })();
+  </script>
   <!--
     Font Baloo 2 (nặng 400 + 500 — đúng hai độ đậm textTheme M3 dùng) mà
     google_fonts sẽ tải. Preload để tải song song với main.dart.js thay vì đợi
@@ -121,8 +152,13 @@
   </style>
 </head>
 <body>
+  <!--
+    splash.webp: icon-192.png nén WebP (~4 KB thay vì ~38 KB) — ảnh đầu tiên
+    người dùng thấy, nằm trên đường tải trang nên càng nhẹ càng hiện sớm.
+    apple-touch-icon và manifest vẫn dùng PNG (iOS cần PNG).
+  -->
   <div id="app-loading" aria-label="Đang tải spendPals">
-    <img src="icons/icon-192.png" alt="" fetchpriority="high">
+    <img src="icons/splash.webp" alt="" fetchpriority="high">
     <div class="spin"></div>
   </div>
   <script>
@@ -146,7 +182,7 @@
 
   <!-- Add to Home Screen prompt (PWA) -->
   <div id="a2hs-banner" role="dialog" aria-label="Cài đặt ứng dụng">
-    <img src="icons/icon-192.png" alt="spendPals">
+    <img src="icons/splash.webp" alt="spendPals">
     <div class="t">
       <b>Cài đặt spendPals</b>
       <span id="a2hs-desc">Thêm vào màn hình chính để mở nhanh như một ứng dụng.</span>
